@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { Screen } from "../components/Screen";
-import { colors, spacing } from "../constants/theme";
+import { colors, radii, spacing } from "../constants/theme";
 import { getAllTasks, MonthlyTask, setTaskCompleted } from "../services/tasks";
 
 const monthNames = [
@@ -26,11 +26,11 @@ const monthNames = [
   "December",
 ];
 
-type MonthGroup = {
+type MonthSection = {
   month: number;
   offset: number;
   title: string;
-  tasks: MonthlyTask[];
+  data: MonthlyTask[];
 };
 
 function wrapMonth(month: number) {
@@ -47,26 +47,28 @@ function getMonthTitle(month: number, offset: number) {
   return `${monthNames[month - 1]} · Upcoming`;
 }
 
-function buildVisibleMonthGroups(
+function buildVisibleSections(
   tasks: MonthlyTask[],
   currentMonth: number,
-): MonthGroup[] {
+): MonthSection[] {
   const offsets = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
 
   return offsets.map((offset) => {
     const month = wrapMonth(currentMonth + offset);
 
+    const monthTasks = tasks
+      .filter((task) => task.month === month)
+      .sort((a, b) => {
+        const priorityA = a.priority ?? 99;
+        const priorityB = b.priority ?? 99;
+        return priorityA - priorityB;
+      });
+
     return {
       month,
       offset,
       title: getMonthTitle(month, offset),
-      tasks: tasks
-        .filter((task) => task.month === month)
-        .sort((a, b) => {
-          const priorityA = a.priority ?? 99;
-          const priorityB = b.priority ?? 99;
-          return priorityA - priorityB;
-        }),
+      data: monthTasks,
     };
   });
 }
@@ -75,9 +77,9 @@ export default function TasksScreen() {
   const [tasks, setTasks] = useState<MonthlyTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [hasJumped, setHasJumped] = useState(false);
 
-  const scrollRef = useRef<ScrollView | null>(null);
-  const hasJumpedRef = useRef(false);
+  const listRef = useRef<SectionList<MonthlyTask, MonthSection> | null>(null);
 
   const currentMonth = new Date().getMonth() + 1;
   const currentMonthName = monthNames[currentMonth - 1];
@@ -89,23 +91,27 @@ export default function TasksScreen() {
     });
   }, []);
 
-  const groups = useMemo(
-    () => buildVisibleMonthGroups(tasks, currentMonth),
+  const sections = useMemo(
+    () => buildVisibleSections(tasks, currentMonth),
     [tasks, currentMonth],
   );
 
-  const jumpToCurrentMonth = useCallback((y: number) => {
-    if (hasJumpedRef.current) return;
+  useEffect(() => {
+    if (loading || hasJumped || sections.length === 0) return;
 
-    hasJumpedRef.current = true;
-
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({
-        y: Math.max(y - 12, 0),
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToLocation({
+        sectionIndex: 4,
+        itemIndex: 0,
+        viewOffset: 16,
         animated: false,
       });
-    }, 250);
-  }, []);
+
+      setHasJumped(true);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [loading, hasJumped, sections.length]);
 
   async function toggleTask(task: MonthlyTask) {
     setBusyTaskId(task.id);
@@ -143,160 +149,177 @@ export default function TasksScreen() {
     setBusyTaskId(null);
   }
 
-  return (
-    <Screen scroll={false}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
+  function renderHeader() {
+    return (
+      <View style={styles.header}>
+        <Text style={styles.title}>Tasks</Text>
+        <Text style={styles.subtitle}>
+          Showing 4 months back and 8 months ahead. Opening at{" "}
+          {currentMonthName}.
+        </Text>
+      </View>
+    );
+  }
+
+  function renderSectionHeader({ section }: { section: MonthSection }) {
+    const completedCount = section.data.filter((task) => task.completed).length;
+
+    return (
+      <View
+        style={[
+          styles.monthHeader,
+          section.offset === 0 && styles.currentMonthHeader,
+        ]}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>Tasks</Text>
-          <Text style={styles.subtitle}>
-            Showing 4 months back and 8 months ahead. Starting at{" "}
-            {currentMonthName}.
-          </Text>
+        <Text
+          style={[
+            styles.monthTitle,
+            section.offset === 0 && styles.currentMonthTitle,
+          ]}
+        >
+          {section.title}
+        </Text>
+
+        <Text
+          style={[
+            styles.monthCount,
+            section.offset === 0 && styles.currentMonthCount,
+          ]}
+        >
+          {completedCount}/{section.data.length} done
+        </Text>
+      </View>
+    );
+  }
+
+  function renderEmptySection(section: MonthSection) {
+    return (
+      <View style={styles.emptyMonthCard}>
+        <Text style={styles.emptyMonthText}>
+          No tasks planned for this month.
+        </Text>
+      </View>
+    );
+  }
+
+  function renderTask({ item }: { item: MonthlyTask }) {
+    return (
+      <Pressable
+        onPress={() => toggleTask(item)}
+        disabled={busyTaskId === item.id}
+        style={[
+          styles.card,
+          item.completed && styles.completedCard,
+          busyTaskId === item.id && styles.busyCard,
+        ]}
+      >
+        <View style={styles.cardTopRow}>
+          <View style={styles.cardText}>
+            <Text
+              style={[
+                styles.plantName,
+                item.completed && styles.completedPlantName,
+              ]}
+            >
+              {item.plantName}
+            </Text>
+
+            <Text
+              style={[
+                styles.taskTitle,
+                item.completed && styles.completedTaskTitle,
+              ]}
+            >
+              {item.title}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.checkCircle,
+              item.completed && styles.completedCheckCircle,
+            ]}
+          >
+            <Text
+              style={[
+                styles.checkText,
+                item.completed && styles.completedCheckText,
+              ]}
+            >
+              {item.completed ? "✓" : ""}
+            </Text>
+          </View>
         </View>
 
-        {loading ? (
-          <View style={styles.loadingCard}>
-            <ActivityIndicator />
-            <Text style={styles.loadingText}>Loading garden tasks...</Text>
-          </View>
+        {item.description ? (
+          <Text
+            style={[
+              styles.description,
+              item.completed && styles.completedDescription,
+            ]}
+          >
+            {item.description}
+          </Text>
         ) : null}
 
-        {!loading &&
-          groups.map((group) => {
-            const completedCount = group.tasks.filter(
-              (task) => task.completed,
-            ).length;
+        {item.completed ? (
+          <Text style={styles.doneText}>Completed</Text>
+        ) : (
+          <Text style={styles.tapHint}>Tap to mark as done</Text>
+        )}
+      </Pressable>
+    );
+  }
 
-            return (
-              <View
-                key={`${group.month}-${group.offset}`}
-                style={styles.monthSection}
-                onLayout={(event) => {
-                  if (group.offset === 0) {
-                    jumpToCurrentMonth(event.nativeEvent.layout.y);
-                  }
-                }}
-              >
-                <View
-                  style={[
-                    styles.monthHeader,
-                    group.offset === 0 && styles.currentMonthHeader,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.monthTitle,
-                      group.offset === 0 && styles.currentMonthTitle,
-                    ]}
-                  >
-                    {group.title}
-                  </Text>
+  if (loading) {
+    return (
+      <Screen scroll={false} centered>
+        <View style={styles.loadingCard}>
+          <ActivityIndicator />
+          <Text style={styles.loadingText}>Loading garden tasks...</Text>
+        </View>
+      </Screen>
+    );
+  }
 
-                  <Text
-                    style={[
-                      styles.monthCount,
-                      group.offset === 0 && styles.currentMonthCount,
-                    ]}
-                  >
-                    {completedCount}/{group.tasks.length} done
-                  </Text>
-                </View>
+  return (
+    <Screen scroll={false}>
+      <SectionList
+        ref={listRef}
+        style={styles.list}
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTask}
+        renderSectionHeader={renderSectionHeader}
+        ListHeaderComponent={renderHeader}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={styles.content}
+        SectionSeparatorComponent={({ leadingItem, trailingSection }) => {
+          if (trailingSection && trailingSection.data.length === 0) {
+            return renderEmptySection(trailingSection);
+          }
 
-                {group.tasks.length === 0 ? (
-                  <View style={styles.emptyMonthCard}>
-                    <Text style={styles.emptyMonthText}>
-                      No tasks planned for this month.
-                    </Text>
-                  </View>
-                ) : null}
-
-                {group.tasks.map((task) => (
-                  <Pressable
-                    key={task.id}
-                    onPress={() => toggleTask(task)}
-                    disabled={busyTaskId === task.id}
-                    style={[
-                      styles.card,
-                      task.completed && styles.completedCard,
-                      busyTaskId === task.id && styles.busyCard,
-                    ]}
-                  >
-                    <View style={styles.cardTopRow}>
-                      <View style={styles.cardText}>
-                        <Text
-                          style={[
-                            styles.plantName,
-                            task.completed && styles.completedPlantName,
-                          ]}
-                        >
-                          {task.plantName}
-                        </Text>
-
-                        <Text
-                          style={[
-                            styles.taskTitle,
-                            task.completed && styles.completedTaskTitle,
-                          ]}
-                        >
-                          {task.title}
-                        </Text>
-                      </View>
-
-                      <View
-                        style={[
-                          styles.checkCircle,
-                          task.completed && styles.completedCheckCircle,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.checkText,
-                            task.completed && styles.completedCheckText,
-                          ]}
-                        >
-                          {task.completed ? "✓" : ""}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {task.description ? (
-                      <Text
-                        style={[
-                          styles.description,
-                          task.completed && styles.completedDescription,
-                        ]}
-                      >
-                        {task.description}
-                      </Text>
-                    ) : null}
-
-                    {task.completed ? (
-                      <Text style={styles.doneText}>Completed</Text>
-                    ) : (
-                      <Text style={styles.tapHint}>Tap to mark as done</Text>
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-            );
-          })}
-      </ScrollView>
+          return null;
+        }}
+        onScrollToIndexFailed={() => {
+          setTimeout(() => {
+            listRef.current?.scrollToLocation({
+              sectionIndex: 4,
+              itemIndex: 0,
+              viewOffset: 16,
+              animated: false,
+            });
+          }, 500);
+        }}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     padding: spacing.lg,
-    paddingBottom: 64,
+    paddingBottom: 72,
     width: "100%",
     maxWidth: 760,
     alignSelf: "center",
@@ -304,6 +327,10 @@ const styles = StyleSheet.create({
   header: {
     marginTop: spacing.md,
     marginBottom: spacing.lg,
+  },
+  list: {
+    flex: 1,
+    width: "100%",
   },
   title: {
     fontSize: 34,
@@ -320,23 +347,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
-    padding: spacing.lg,
+    borderRadius: radii.lg,
+    padding: spacing.xl,
     alignItems: "center",
   },
   loadingText: {
     marginTop: spacing.sm,
     color: colors.muted,
   },
-  monthSection: {
-    marginBottom: spacing.xl,
-  },
   monthHeader: {
     backgroundColor: colors.cardSoft,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: radii.lg,
     padding: spacing.md,
+    marginTop: spacing.md,
     marginBottom: spacing.md,
     flexDirection: "row",
     alignItems: "center",
@@ -367,7 +392,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: radii.md,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
@@ -379,12 +404,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: radii.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
   completedCard: {
-    backgroundColor: "#DDEBD8",
+    backgroundColor: colors.greenSoft,
     borderColor: "#77A978",
   },
   busyCard: {

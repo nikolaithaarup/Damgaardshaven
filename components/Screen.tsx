@@ -5,21 +5,35 @@ import { colors, spacing } from "../constants/theme";
 type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
+  centered?: boolean;
 };
 
-export function Screen({ children, scroll = true }: ScreenProps) {
+export function Screen({
+  children,
+  scroll = true,
+  centered = false,
+}: ScreenProps) {
   if (scroll) {
     return (
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.scrollContent,
+          centered && styles.centeredScrollContent,
+        ]}
       >
-        {children}
+        <View style={styles.page}>{children}</View>
       </ScrollView>
     );
   }
 
-  return <View style={[styles.container, styles.content]}>{children}</View>;
+  return (
+    <View style={styles.fixedContainer}>
+      <View style={[styles.fixedPage, centered && styles.centeredFixedPage]}>
+        {children}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -27,8 +41,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
+  scrollContent: {
     padding: spacing.lg,
-    paddingBottom: 48,
+    paddingBottom: 72,
+  },
+  centeredScrollContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+  },
+  page: {
+    width: "100%",
+    maxWidth: 920,
+    alignSelf: "center",
+  },
+
+  fixedContainer: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  fixedPage: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 920,
+    alignSelf: "center",
+  },
+  centeredFixedPage: {
+    justifyContent: "center",
+    padding: spacing.lg,
   },
 });

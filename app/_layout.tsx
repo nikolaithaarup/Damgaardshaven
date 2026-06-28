@@ -10,9 +10,9 @@ export default function RootLayout() {
           headerStyle: {
             backgroundColor: colors.background,
           },
-          headerTintColor: colors.text,
+          headerTintColor: colors.greenDark,
           headerTitleStyle: {
-            fontWeight: "700",
+            fontWeight: "900",
           },
           headerBackTitle: "Back",
           contentStyle: {

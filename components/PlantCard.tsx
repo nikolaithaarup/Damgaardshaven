@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { colors, spacing } from "../constants/theme";
+import { colors, radii, spacing } from "../constants/theme";
 import { Plant } from "../services/plants";
 
 type PlantCardProps = {
@@ -24,27 +24,25 @@ export function PlantCard({ plant }: PlantCardProps) {
 
       {plant.group ? <Text style={styles.badge}>{plant.group}</Text> : null}
 
-      {plant.location ? (
-        <Text style={styles.line}>📍 {plant.location}</Text>
-      ) : null}
+      <View style={styles.infoBlock}>
+        {plant.location ? (
+          <Text style={styles.line}>📍 {plant.location}</Text>
+        ) : null}
+        {plant.sunlight ? (
+          <Text style={styles.line}>☀️ {plant.sunlight}</Text>
+        ) : null}
+        {plant.watering ? (
+          <Text style={styles.line}>💧 {plant.watering}</Text>
+        ) : null}
+        {plant.pruningNotes ? (
+          <Text style={styles.line}>✂️ {plant.pruningNotes}</Text>
+        ) : null}
+        {plant.fertilizerNotes ? (
+          <Text style={styles.line}>🧺 {plant.fertilizerNotes}</Text>
+        ) : null}
+      </View>
 
-      {plant.watering ? (
-        <Text style={styles.line}>💧 {plant.watering}</Text>
-      ) : null}
-
-      {plant.sunlight ? (
-        <Text style={styles.line}>☀️ {plant.sunlight}</Text>
-      ) : null}
-
-      {plant.pruningNotes ? (
-        <Text style={styles.line}>✂️ {plant.pruningNotes}</Text>
-      ) : null}
-
-      {plant.fertilizerNotes ? (
-        <Text style={styles.line}>🧺 {plant.fertilizerNotes}</Text>
-      ) : null}
-
-      {plant.notes ? <Text style={styles.notes}>{plant.notes}</Text> : null}
+      {plant.notes ? <Text style={styles.notes}>📝 {plant.notes}</Text> : null}
     </View>
   );
 }
@@ -54,7 +52,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: radii.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
@@ -64,14 +62,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   mapNumber: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.cardSoft,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.cardWarm,
+    borderColor: "#F1D89A",
+    borderWidth: 1,
     textAlign: "center",
     textAlignVertical: "center",
-    lineHeight: 46,
-    fontWeight: "800",
+    lineHeight: 50,
+    fontWeight: "900",
     color: colors.greenDark,
     marginRight: spacing.md,
   },
@@ -79,8 +79,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 19,
+    fontWeight: "900",
     color: colors.text,
   },
   scientific: {
@@ -91,26 +91,31 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: "flex-start",
-    backgroundColor: "#DDEBD8",
+    backgroundColor: colors.greenSoft,
     color: colors.greenDark,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     marginBottom: spacing.sm,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
+  },
+  infoBlock: {
+    gap: 6,
   },
   line: {
     color: colors.text,
     fontSize: 14,
     lineHeight: 20,
-    marginTop: 6,
   },
   notes: {
     color: colors.warning,
+    backgroundColor: "#FFF5D8",
+    borderRadius: radii.sm,
+    padding: spacing.sm,
     fontSize: 14,
     lineHeight: 20,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     fontWeight: "600",
   },
 });
