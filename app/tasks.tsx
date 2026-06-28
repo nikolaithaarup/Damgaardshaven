@@ -56,19 +56,17 @@ function buildVisibleSections(
   return offsets.map((offset) => {
     const month = wrapMonth(currentMonth + offset);
 
-    const monthTasks = tasks
-      .filter((task) => task.month === month)
-      .sort((a, b) => {
-        const priorityA = a.priority ?? 99;
-        const priorityB = b.priority ?? 99;
-        return priorityA - priorityB;
-      });
-
     return {
       month,
       offset,
       title: getMonthTitle(month, offset),
-      data: monthTasks,
+      data: tasks
+        .filter((task) => task.month === month)
+        .sort((a, b) => {
+          const priorityA = a.priority ?? 99;
+          const priorityB = b.priority ?? 99;
+          return priorityA - priorityB;
+        }),
     };
   });
 }
@@ -108,7 +106,7 @@ export default function TasksScreen() {
       });
 
       setHasJumped(true);
-    }, 350);
+    }, 500);
 
     return () => clearTimeout(timer);
   }, [loading, hasJumped, sections.length]);
@@ -149,128 +147,6 @@ export default function TasksScreen() {
     setBusyTaskId(null);
   }
 
-  function renderHeader() {
-    return (
-      <View style={styles.header}>
-        <Text style={styles.title}>Tasks</Text>
-        <Text style={styles.subtitle}>
-          Showing 4 months back and 8 months ahead. Opening at{" "}
-          {currentMonthName}.
-        </Text>
-      </View>
-    );
-  }
-
-  function renderSectionHeader({ section }: { section: MonthSection }) {
-    const completedCount = section.data.filter((task) => task.completed).length;
-
-    return (
-      <View
-        style={[
-          styles.monthHeader,
-          section.offset === 0 && styles.currentMonthHeader,
-        ]}
-      >
-        <Text
-          style={[
-            styles.monthTitle,
-            section.offset === 0 && styles.currentMonthTitle,
-          ]}
-        >
-          {section.title}
-        </Text>
-
-        <Text
-          style={[
-            styles.monthCount,
-            section.offset === 0 && styles.currentMonthCount,
-          ]}
-        >
-          {completedCount}/{section.data.length} done
-        </Text>
-      </View>
-    );
-  }
-
-  function renderEmptySection(section: MonthSection) {
-    return (
-      <View style={styles.emptyMonthCard}>
-        <Text style={styles.emptyMonthText}>
-          No tasks planned for this month.
-        </Text>
-      </View>
-    );
-  }
-
-  function renderTask({ item }: { item: MonthlyTask }) {
-    return (
-      <Pressable
-        onPress={() => toggleTask(item)}
-        disabled={busyTaskId === item.id}
-        style={[
-          styles.card,
-          item.completed && styles.completedCard,
-          busyTaskId === item.id && styles.busyCard,
-        ]}
-      >
-        <View style={styles.cardTopRow}>
-          <View style={styles.cardText}>
-            <Text
-              style={[
-                styles.plantName,
-                item.completed && styles.completedPlantName,
-              ]}
-            >
-              {item.plantName}
-            </Text>
-
-            <Text
-              style={[
-                styles.taskTitle,
-                item.completed && styles.completedTaskTitle,
-              ]}
-            >
-              {item.title}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.checkCircle,
-              item.completed && styles.completedCheckCircle,
-            ]}
-          >
-            <Text
-              style={[
-                styles.checkText,
-                item.completed && styles.completedCheckText,
-              ]}
-            >
-              {item.completed ? "✓" : ""}
-            </Text>
-          </View>
-        </View>
-
-        {item.description ? (
-          <Text
-            style={[
-              styles.description,
-              item.completed && styles.completedDescription,
-            ]}
-          >
-            {item.description}
-          </Text>
-        ) : null}
-
-        {item.completed ? (
-          <Text style={styles.doneText}>Completed</Text>
-        ) : (
-          <Text style={styles.tapHint}>Tap to mark as done</Text>
-        )}
-      </Pressable>
-    );
-  }
-
   if (loading) {
     return (
       <Screen scroll={false} centered>
@@ -289,18 +165,8 @@ export default function TasksScreen() {
         style={styles.list}
         sections={sections}
         keyExtractor={(item) => item.id}
-        renderItem={renderTask}
-        renderSectionHeader={renderSectionHeader}
-        ListHeaderComponent={renderHeader}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.content}
-        SectionSeparatorComponent={({ leadingItem, trailingSection }) => {
-          if (trailingSection && trailingSection.data.length === 0) {
-            return renderEmptySection(trailingSection);
-          }
-
-          return null;
-        }}
         onScrollToIndexFailed={() => {
           setTimeout(() => {
             listRef.current?.scrollToLocation({
@@ -311,12 +177,133 @@ export default function TasksScreen() {
             });
           }, 500);
         }}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.title}>Tasks</Text>
+            <Text style={styles.subtitle}>
+              Showing 4 months back and 8 months ahead. Opening at{" "}
+              {currentMonthName}.
+            </Text>
+          </View>
+        }
+        renderSectionHeader={({ section }) => {
+          const completedCount = section.data.filter(
+            (task) => task.completed,
+          ).length;
+
+          return (
+            <View
+              style={[
+                styles.monthHeader,
+                section.offset === 0 && styles.currentMonthHeader,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.monthTitle,
+                  section.offset === 0 && styles.currentMonthTitle,
+                ]}
+              >
+                {section.title}
+              </Text>
+
+              <Text
+                style={[
+                  styles.monthCount,
+                  section.offset === 0 && styles.currentMonthCount,
+                ]}
+              >
+                {completedCount}/{section.data.length} done
+              </Text>
+            </View>
+          );
+        }}
+        renderSectionFooter={({ section }) =>
+          section.data.length === 0 ? (
+            <View style={styles.emptyMonthCard}>
+              <Text style={styles.emptyMonthText}>
+                No tasks planned for this month.
+              </Text>
+            </View>
+          ) : null
+        }
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => toggleTask(item)}
+            disabled={busyTaskId === item.id}
+            style={[
+              styles.card,
+              item.completed && styles.completedCard,
+              busyTaskId === item.id && styles.busyCard,
+            ]}
+          >
+            <View style={styles.cardTopRow}>
+              <View style={styles.cardText}>
+                <Text
+                  style={[
+                    styles.plantName,
+                    item.completed && styles.completedPlantName,
+                  ]}
+                >
+                  {item.mapNumber ? `#${item.mapNumber} · ` : ""}
+                  {item.plantName}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.taskTitle,
+                    item.completed && styles.completedTaskTitle,
+                  ]}
+                >
+                  {item.title}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.checkCircle,
+                  item.completed && styles.completedCheckCircle,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.checkText,
+                    item.completed && styles.completedCheckText,
+                  ]}
+                >
+                  {item.completed ? "✓" : ""}
+                </Text>
+              </View>
+            </View>
+
+            {item.description ? (
+              <Text
+                style={[
+                  styles.description,
+                  item.completed && styles.completedDescription,
+                ]}
+              >
+                {item.description}
+              </Text>
+            ) : null}
+
+            {item.completed ? (
+              <Text style={styles.doneText}>Completed</Text>
+            ) : (
+              <Text style={styles.tapHint}>Tap to mark as done</Text>
+            )}
+          </Pressable>
+        )}
       />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  list: {
+    flex: 1,
+    width: "100%",
+  },
   content: {
     padding: spacing.lg,
     paddingBottom: 72,
@@ -327,10 +314,6 @@ const styles = StyleSheet.create({
   header: {
     marginTop: spacing.md,
     marginBottom: spacing.lg,
-  },
-  list: {
-    flex: 1,
-    width: "100%",
   },
   title: {
     fontSize: 34,
